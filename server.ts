@@ -18,9 +18,10 @@ function getGeminiClient(): GoogleGenAI | null {
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     return null;
   }
-  return new GoogleGenAI({
+    return new GoogleGenAI({
     apiKey,
     httpOptions: {
+      apiVersion: 'v1beta',
       headers: {
         'User-Agent': 'aistudio-build',
       },
@@ -74,34 +75,33 @@ async function startServer() {
     }
 
     try {
-      const response = await ai.models.generateContent({
+            const interaction = await ai.interactions.create({
         model: 'gemini-3.8-flash-lite-tts',
-        contents: [
+        input: [
           {
-            role: 'user',
-            parts: [
+            type: 'user_input',
+            content: [
               {
+                type: 'text',
                 text: rawText,
-                speechMetadata: {
-                  style: rawStyle,
-                },
+                annotations: [
+                  {
+                    type: 'speech_metadata',
+                    style: rawStyle,
+                  },
+                ],
               },
             ],
           },
         ],
-        config: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: { voiceName: 'Kore' },
-            },
-          },
+        response_format: { type: 'audio' },
+        generation_config: {
+          speech_config: [{ voice: 'Kore' }],
         },
-      });
+      } as any);
 
-      const part = response.candidates?.[0]?.content?.parts?.[0];
-      const base64Audio = part?.inlineData?.data;
-      const mimeType = part?.inlineData?.mimeType || 'audio/wav';
+      const base64Audio = (interaction as any).output_audio?.data;
+      const mimeType = 'audio/wav';
 
       if (!base64Audio) {
         res.status(502).json({
